@@ -6,7 +6,7 @@ This repository is the **standalone submission for Part 2 (Build the CRUD Applic
 
 ## 1. Database Dependency (Connection to Part 1 Midterm Drill)
 
-- **Connected Database:** `harborwing_db` from **Part 1 — Midterm Drill**: [https://github.com/risicutie/harborwing-part1-database](https://github.com/risicutie/harborwing-part1-database) (`main` branch, version `1.0.0`).
+- **Connected Database:** `harborwing_db` from **Part 1 — Midterm Drill**: [https://github.com/risicutie/harborwing-part1-database](https://github.com/risicutie/harborwing-part1-database) (`main` branch, commit `d557091`, version `1.0.0`).
 - **Included Midterm Drill SQL Files:** For convenience so another developer can clone and run this repository immediately, the exact Midterm Drill schema (`database/01_schema.sql`), required queries (`database/02_queries.sql`), and deterministic Faker seed generator (`database/seed.js` & `database/03_seed_data.sql`) are included in [`database/`](file:///c:/Users/rasci/OneDrive/Documents/MISSING%20ACTIVITIES/part2-harborwing-crud-app/database).
 - **Schema Changes Documented:**
   - All 11 core tables, relationships, and business rules from Part 1 are preserved unchanged.
