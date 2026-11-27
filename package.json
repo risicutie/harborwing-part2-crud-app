@@ -1,0 +1,18 @@
+{
+  "name": "harborwing-part2-crud-application",
+  "version": "1.0.0",
+  "description": "HarborWing Air - Part 2 CRUD Application connected to Part 1 Midterm Drill MySQL database",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node database/seed.js",
+    "verify": "node verify-workflow.js"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^9.5.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mysql2": "^3.12.0"
+  }
+}

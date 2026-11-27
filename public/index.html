@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HarborWing Air — Employee Operations & CRUD Portal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- SIDEBAR NAVIGATION -->
+    <aside class="sidebar">
+      <div class="brand-header">
+        <div class="brand-logo">HW</div>
+        <div>
+          <h1 class="brand-title">HarborWing Air</h1>
+          <p class="brand-subtitle">Regional Operations DB</p>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Overview & Demo</div>
+        <button class="nav-btn active" data-tab="dashboard">
+          <span class="nav-icon">📊</span> Dashboard & Row Counts
+        </button>
+        <button class="nav-btn" data-tab="demo-workflow">
+          <span class="nav-icon">🎬</span> 9-Step Demo Workflow
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Bookings & Payments</div>
+        <button class="nav-btn" data-tab="reservations">
+          <span class="nav-icon">🎫</span> Reservations & Links
+        </button>
+        <button class="nav-btn" data-tab="passengers">
+          <span class="nav-icon">🧳</span> Passengers
+        </button>
+        <button class="nav-btn" data-tab="booking-agents">
+          <span class="nav-icon">🏢</span> Booking Agents
+        </button>
+        <button class="nav-btn" data-tab="payments">
+          <span class="nav-icon">💳</span> Payments
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Flight Operations</div>
+        <button class="nav-btn" data-tab="airports">
+          <span class="nav-icon">🛫</span> Airports
+        </button>
+        <button class="nav-btn" data-tab="flight-schedules">
+          <span class="nav-icon">🗓️</span> Flight Schedules
+        </button>
+        <button class="nav-btn" data-tab="flight-legs">
+          <span class="nav-icon">✈️</span> Flight Legs
+        </button>
+        <button class="nav-btn" data-tab="flight-costs">
+          <span class="nav-icon">💲</span> Flight Costs
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Supporting & SQL</div>
+        <button class="nav-btn" data-tab="calendar-refs">
+          <span class="nav-icon">📅</span> Calendar & Ref Codes
+        </button>
+        <button class="nav-btn" data-tab="sql-explorer">
+          <span class="nav-icon">🔍</span> Midterm SQL Queries
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="db-badge" id="dbStatusBadge">MySQL: Connected</div>
+        <button class="btn btn-outline btn-sm btn-block" id="btnResetSeed" title="Reset database to clean deterministic 50+ row Faker seed">
+          🔄 Reset Synthetic Seed
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="main-content">
+      <!-- Top Header & Global Notification Banner -->
+      <header class="top-header">
+        <div>
+          <h2 id="pageTitle">Dashboard & Database Overview</h2>
+          <p id="pageSubtitle" class="text-muted">Live connection to HarborWing Air MySQL relational database (`harborwing_db`)</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary btn-sm" id="btnQuickDemo">▶ Launch 9-Step Demo</button>
+          <button class="btn btn-primary btn-sm" id="btnRefreshCurrent">↻ Refresh Data</button>
+        </div>
+      </header>
+
+      <!-- Global Toast / Alert Banner -->
+      <div id="alertContainer" class="alert-container"></div>
+
+      <!-- ================================================================== -->
+      <!-- TAB 1: DASHBOARD & ROW COUNTS -->
+      <!-- ================================================================== -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="stats-grid" id="dashboardStatsGrid">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Midterm Drill & Part 2 Requirements Status</h3>
+              <span class="badge badge-success">All 11 Core Tables &ge; 50 Rows</span>
+            </div>
+            <div class="card-body">
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Table Name</th>
+                    <th>Role in HarborWing Schema</th>
+                    <th>Row Count</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="tableCountsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Enforced Business Rules & Safety Policies</h3>
+            </div>
+            <div class="card-body">
+              <ul class="rule-list">
+                <li><strong>Parameterized Queries:</strong> All SQL statements use <code>mysql2</code> prepared statements (<code>?</code> placeholders).</li>
+                <li><strong>Preserved Links on Unlink:</strong> Removing a payment or flight-leg link from a reservation deletes only the row in <code>reservation_payments</code> or <code>reservation_flight_legs</code>, leaving the payment or leg intact.</li>
+                <li><strong>Duplicate Link Prevention:</strong> Composite primary keys &amp; pre-checks stop duplicate <code>(reservation_id, payment_id)</code> or <code>(reservation_id, leg_id)</code> pairs.</li>
+                <li><strong>Safe Deletion Policy:</strong> Attempting to delete an airport, schedule, passenger, agent, payment, or leg referenced elsewhere is safely blocked with an explicit explanation of which records reference it.</li>
+                <li><strong>Transactions:</strong> Creating &amp; linking payments or multi-leg reservations runs inside <code>BEGIN ... COMMIT / ROLLBACK</code> transactions.</li>
+                <li><strong>Accurate Payment Totals:</strong> Viewing a reservation aggregates payments and flight legs separately so multi-leg + multi-payment reservations never inflate monetary sums.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 2: 9-STEP REQUIRED DEMONSTRATION WORKFLOW -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-demo-workflow">
+        <div class="card mb-20">
+          <div class="card-header">
+            <div>
+              <h3>Required 9-Step Demonstration Workflow (Part 2 Section 4)</h3>
+              <p class="text-muted">Execute each step individually during your explainer video, or run the entire 9-step sequence automatically with live database verification.</p>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-primary" id="btnRunAllDemoSteps">▶ Run All 9 Steps Automatically</button>
+              <button class="btn btn-secondary" id="btnResetDemoState">↺ Clear Demo Log</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="demo-steps-grid">
+              <div class="demo-step-card" id="demo-card-1">
+                <div class="step-num">Step 1</div>
+                <h4>Create a Passenger</h4>
+                <p>Creates a new passenger record in <code>passengers</code> with validated contact &amp; address details.</p>
+                <button class="btn btn-sm btn-primary" onclick="runDemoStep(1)">Execute Step 1</button>
+                <div class="step-result" id="demo-res-1">Pending</div>
+              </div>
+
+              <div class="demo-step-card" id="demo-card-2">
+                <div class="step-num">Step 2</div>
+                <h4>Create a Reservation</h4>
+                <p>Creates a reservation in <code>reservations</code> for the new passenger with party size &gt; 0.</p>
+                <button class="btn btn-sm btn-primary" onclick="runDemoStep(2)">Execute Step 2</button>
+                <div class="step-result" id="demo-res-2">Pending</div>
+              </div>
+
+              <div class="demo-step-card" id="demo-card-3">
+                <div class="step-num">Step 3</div>
+                <h4>Add Two Flight Legs</h4>
+                <p>Links two connecting flight legs to the reservation inside a transaction in <code>reservation_flight_legs</code>.</p>
+                <button class="btn btn-sm btn-primary" onclick="runDemoStep(3)">Execute Step 3</button>
+                <div class="step-result" id="demo-res-3">Pending</div>
+              </div>
+
+              <div class="demo-step-card" id="demo-card-4">
+                <div class="step-num">Step 4</div>
+                <h4>Create &amp; Link a Payment</h4>
+                <p>Creates a positive payment in <code>payments</code> and links it in <code>reservation_payments</code> atomically.</p>
+                <button class="btn btn-sm btn-primary" onclick="runDemoStep(4)">Execute Step 4</button>
+                <div class="step-result" id="demo-res-4">Pending</div>
+              </div>
+
+              <div class="demo-step-card" id="demo-card-5">
+                <div class="step-num">Step 5</div>
+                <h4>View Complete Reservation</h4>
+                <p>Loads the full reservation modal with passenger, agent, 2 legs, and accurate payment totals.</p>
+                <button class="btn btn-sm btn-primary" onclick="runDemoStep(5)">Execute Step 5</button>
+                <div class="step-result" id="demo-res-5">Pending</div>
+              </div>
+
+              <div class="demo-step-card" id="demo-card-6">
+                <div class="step-num">Step 6</div>
+                <h4>Update a Record</h4>
+                <p>Updates the reservation status to <code>CHECKED_IN</code>, travel class to <code>BUSINESS</code>, and party size to <code>3</code>.</p>
+                <button class="btn btn-sm btn-primary" onclick="runDemoStep(6)">Execute Step 6</button>
+                <div class="step-result" id="demo-res-6">Pending</div>
+              </div>
+
+              <div class="demo-step-card" id="demo-card-7">
+                <div class="step-num">Step 7</div>
+                <h4>Remove Link (Keep Record)</h4>
+                <p>Unlinks the payment from the reservation and verifies the payment itself still exists in <code>payments</code>.</p>
+                <button class="btn btn-sm btn-primary" onclick="runDemoStep(7)">Execute Step 7</button>
+                <div class="step-result" id="demo-res-7">Pending</div>
+              </div>
+
+              <div class="demo-step-card" id="demo-card-8">
+                <div class="step-num">Step 8</div>
+                <h4>Safely Delete Eligible Record</h4>
+                <p>Deletes the now-unlinked payment record (or an unreferenced demo passenger/airport) cleanly.</p>
+                <button class="btn btn-sm btn-primary" onclick="runDemoStep(8)">Execute Step 8</button>
+                <div class="step-result" id="demo-res-8">Pending</div>
+              </div>
+
+              <div class="demo-step-card" id="demo-card-9">
+                <div class="step-num">Step 9</div>
+                <h4>Attempt Invalid Operation</h4>
+                <p>Tests error handling: deletes a referenced airport (<code>MNL</code>), adds a duplicate leg link, and submits negative payment.</p>
+                <button class="btn btn-sm btn-danger" onclick="runDemoStep(9)">Execute Step 9</button>
+                <div class="step-result" id="demo-res-9">Pending</div>
+              </div>
+            </div>
+
+            <div class="demo-log-box mt-20">
+              <div class="demo-log-header">
+                <strong>Live SQL &amp; API Execution Trace</strong>
+                <span class="text-muted" id="demoStateIds">No active demo session yet</span>
+              </div>
+              <pre id="demoExecutionLog">Click "Execute Step 1" or "Run All 9 Steps Automatically" to begin the demonstration sequence...</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 3: RESERVATIONS & LINK MANAGEMENT -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-reservations">
+        <div class="two-col-asymmetric">
+          <!-- Reservation Form -->
+          <div class="card">
+            <div class="card-header">
+              <h3 id="resFormTitle">Create Reservation</h3>
+              <button class="btn btn-xs btn-outline" onclick="resetReservationForm()">Clear</button>
+            </div>
+            <div class="card-body">
+              <form id="reservationForm">
+                <input type="hidden" id="res_id" />
+                <div class="form-group">
+                  <label>Main Passenger *</label>
+                  <select id="res_passenger_id" required></select>
+                </div>
+                <div class="form-group">
+                  <label>Booking Agent (Optional — leave blank for Direct Booking)</label>
+                  <select id="res_agent_id"></select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Reservation Status *</label>
+                    <select id="res_status_code" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label>Number in Party (&gt; 0) *</label>
+                    <input type="number" id="res_party_size" min="1" value="1" required />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Ticket Type *</label>
+                    <select id="res_ticket_type" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label>Travel Class *</label>
+                    <select id="res_travel_class" required></select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Creation Date/Time (UTC)</label>
+                  <input type="datetime-local" id="res_creation_dt" />
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary btn-block" id="resSubmitBtn">Save Reservation</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Reservations Table -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Reservations Directory</h3>
+              <div class="filter-bar">
+                <input type="text" id="resSearchInput" placeholder="Search ID, passenger, agent, status..." />
+                <select id="resStatusFilter">
+                  <option value="">All Statuses</option>
+                  <option value="CONFIRMED">CONFIRMED</option>
+                  <option value="PENDING">PENDING</option>
+                  <option value="CHECKED_IN">CHECKED_IN</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="WAITLISTED">WAITLISTED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+                <button class="btn btn-sm btn-secondary" onclick="loadReservations()">Filter</button>
+              </div>
+            </div>
+            <div class="card-body table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Main Passenger</th>
+                    <th>Booking Agent</th>
+                    <th>Status / Class</th>
+                    <th>Party</th>
+                    <th>Legs</th>
+                    <th>Payments (Total)</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="reservationsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 4: PASSENGERS CRUD -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-passengers">
+        <div class="two-col-asymmetric">
+          <div class="card">
+            <div class="card-header">
+              <h3 id="paxFormTitle">Create Passenger</h3>
+              <button class="btn btn-xs btn-outline" onclick="resetPassengerForm()">Clear</button>
+            </div>
+            <div class="card-body">
+              <form id="passengerForm">
+                <input type="hidden" id="pax_id" />
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>First Name *</label>
+                    <input type="text" id="pax_first_name" required placeholder="e.g. Maria" />
+                  </div>
+                  <div class="form-group">
+                    <label>Second Name (Optional)</label>
+                    <input type="text" id="pax_second_name" placeholder="e.g. Clara" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Last Name *</label>
+                  <input type="text" id="pax_last_name" required placeholder="e.g. Santos" />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Email Address *</label>
+                    <input type="email" id="pax_email" required placeholder="maria.santos@example.com" />
+                  </div>
+                  <div class="form-group">
+                    <label>Phone Number *</label>
+                    <input type="text" id="pax_phone" required placeholder="+63 917 555 0199" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Address Lines *</label>
+                  <input type="text" id="pax_address" required placeholder="128 Coral Bay Blvd, Suite 4B" />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>City *</label>
+                    <input type="text" id="pax_city" required placeholder="Cebu City" />
+                  </div>
+                  <div class="form-group">
+                    <label>State / Province / County *</label>
+                    <input type="text" id="pax_state" required placeholder="Cebu" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Country *</label>
+                  <input type="text" id="pax_country" required placeholder="Philippines" />
+                </div>
+                <div class="form-group">
+                  <label>Other Details (Optional)</label>
+                  <textarea id="pax_details" rows="2" placeholder="Frequent flyer preferences, special assistance..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="paxSubmitBtn">Save Passenger</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Passengers Directory</h3>
+              <div class="filter-bar">
+                <input type="text" id="paxSearchInput" placeholder="Search name, email, city, country..." />
+                <button class="btn btn-sm btn-secondary" onclick="loadPassengers()">Search</button>
+              </div>
+            </div>
+            <div class="card-body table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Full Name</th>
+                    <th>Email &amp; Phone</th>
+                    <th>Location</th>
+                    <th>Bookings</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="passengersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 5: BOOKING AGENTS CRUD -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-booking-agents">
+        <div class="two-col-asymmetric">
+          <div class="card">
+            <div class="card-header">
+              <h3 id="agentFormTitle">Create Booking Agent</h3>
+              <button class="btn btn-xs btn-outline" onclick="resetAgentForm()">Clear</button>
+            </div>
+            <div class="card-body">
+              <form id="agentForm">
+                <input type="hidden" id="agent_id" />
+                <div class="form-group">
+                  <label>Agent / Agency Name *</label>
+                  <input type="text" id="agent_name" required placeholder="e.g. Elena Cruz (CoastalWings Travel)" />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Agency Code</label>
+                    <input type="text" id="agent_code" placeholder="e.g. AGT-099" />
+                  </div>
+                  <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" id="agent_phone" placeholder="+63 32 555 0144" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Contact Email</label>
+                  <input type="email" id="agent_email" placeholder="agent@coastalwings.example.com" />
+                </div>
+                <div class="form-group">
+                  <label>Additional Details</label>
+                  <textarea id="agent_details" rows="3" placeholder="Commission tier, territory, accreditation notes..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="agentSubmitBtn">Save Booking Agent</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Booking Agents Directory</h3>
+              <div class="filter-bar">
+                <input type="text" id="agentSearchInput" placeholder="Search agent name, code, details..." />
+                <button class="btn btn-sm btn-secondary" onclick="loadBookingAgents()">Search</button>
+              </div>
+            </div>
+            <div class="card-body table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Agent Name</th>
+                    <th>Agency Code &amp; Contact</th>
+                    <th>Additional Details</th>
+                    <th>Handled Bookings</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="agentsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 6: PAYMENTS CRUD -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-payments">
+        <div class="two-col-asymmetric">
+          <div class="card">
+            <div class="card-header">
+              <h3 id="payFormTitle">Create Payment</h3>
+              <button class="btn btn-xs btn-outline" onclick="resetPaymentForm()">Clear</button>
+            </div>
+            <div class="card-body">
+              <form id="paymentForm">
+                <input type="hidden" id="pay_id" />
+                <div class="form-group">
+                  <label>Payment Status Code *</label>
+                  <select id="pay_status_code" required></select>
+                </div>
+                <div class="form-group">
+                  <label>Payment Amount (USD, &gt; 0) *</label>
+                  <input type="number" id="pay_amount" step="0.01" min="0.01" required placeholder="450.00" />
+                </div>
+                <div class="form-group">
+                  <label>Payment Date/Time (UTC)</label>
+                  <input type="datetime-local" id="pay_date" />
+                </div>
+                <div class="form-group" id="payLinkResGroup">
+                  <label>Optional: Link Immediately to Reservation (Atomic Transaction)</label>
+                  <select id="pay_link_reservation_id">
+                    <option value="">-- Create Standalone Payment (No Link Yet) --</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="paySubmitBtn">Save Payment</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Payments Directory</h3>
+              <div class="filter-bar">
+                <input type="text" id="paySearchInput" placeholder="Search ID, status, amount, date..." />
+                <button class="btn btn-sm btn-secondary" onclick="loadPayments()">Search</button>
+              </div>
+            </div>
+            <div class="card-body table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Payment ID</th>
+                    <th>Status</th>
+                    <th>Payment Date (UTC)</th>
+                    <th>Amount</th>
+                    <th>Linked Reservations</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="paymentsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 7: AIRPORTS CRUD -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-airports">
+        <div class="two-col-asymmetric">
+          <div class="card">
+            <div class="card-header">
+              <h3 id="airportFormTitle">Create Airport</h3>
+              <button class="btn btn-xs btn-outline" onclick="resetAirportForm()">Clear</button>
+            </div>
+            <div class="card-body">
+              <form id="airportForm">
+                <input type="hidden" id="airport_edit_mode" value="create" />
+                <div class="form-group">
+                  <label>Airport Code (3-10 chars) *</label>
+                  <input type="text" id="airport_code" maxlength="10" required placeholder="e.g. SJI" />
+                </div>
+                <div class="form-group">
+                  <label>Airport Name *</label>
+                  <input type="text" id="airport_name" required placeholder="e.g. San Jose Mindoro Coastal Airport" />
+                </div>
+                <div class="form-group">
+                  <label>Location *</label>
+                  <input type="text" id="airport_location" required placeholder="e.g. San Jose, Occidental Mindoro" />
+                </div>
+                <div class="form-group">
+                  <label>Other Details</label>
+                  <textarea id="airport_details" rows="3" placeholder="Runway length, coastal weather notes, terminal gates..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="airportSubmitBtn">Save Airport</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Airports Directory</h3>
+              <div class="filter-bar">
+                <input type="text" id="airportSearchInput" placeholder="Search code, airport name, location..." />
+                <button class="btn btn-sm btn-secondary" onclick="loadAirports()">Search</button>
+              </div>
+            </div>
+            <div class="card-body table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Airport Name</th>
+                    <th>Location</th>
+                    <th>Other Details</th>
+                    <th>References</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="airportsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 8: FLIGHT SCHEDULES CRUD -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-flight-schedules">
+        <div class="two-col-asymmetric">
+          <div class="card">
+            <div class="card-header">
+              <h3 id="schedFormTitle">Create Flight Schedule</h3>
+              <button class="btn btn-xs btn-outline" onclick="resetScheduleForm()">Clear</button>
+            </div>
+            <div class="card-body">
+              <form id="scheduleForm">
+                <input type="hidden" id="sched_edit_mode" value="create" />
+                <div class="form-group">
+                  <label>Flight Number (Unique Schedule Identifier) *</label>
+                  <input type="text" id="sched_flight_number" required placeholder="e.g. HW205" />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Airline Code *</label>
+                    <select id="sched_airline_code" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label>Usual Aircraft Type *</label>
+                    <select id="sched_aircraft_type" required></select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Origin Airport *</label>
+                    <select id="sched_origin_airport" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label>Destination Airport *</label>
+                    <select id="sched_dest_airport" required></select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Scheduled Departure (UTC) *</label>
+                  <input type="datetime-local" id="sched_dep_dt" required />
+                </div>
+                <div class="form-group">
+                  <label>Scheduled Arrival (UTC, must be after Departure) *</label>
+                  <input type="datetime-local" id="sched_arr_dt" required />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="schedSubmitBtn">Save Flight Schedule</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Flight Schedules Directory</h3>
+              <div class="filter-bar">
+                <input type="text" id="schedSearchInput" placeholder="Search flight #, airport, aircraft..." />
+                <button class="btn btn-sm btn-secondary" onclick="loadFlightSchedules()">Search</button>
+              </div>
+            </div>
+            <div class="card-body table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Flight #</th>
+                    <th>Airline / Aircraft</th>
+                    <th>Route (Origin &rarr; Dest)</th>
+                    <th>Scheduled Departure</th>
+                    <th>Scheduled Arrival</th>
+                    <th>Refs</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="schedulesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 9: FLIGHT LEGS CRUD -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-flight-legs">
+        <div class="two-col-asymmetric">
+          <div class="card">
+            <div class="card-header">
+              <h3 id="legFormTitle">Create Flight Leg</h3>
+              <button class="btn btn-xs btn-outline" onclick="resetLegForm()">Clear</button>
+            </div>
+            <div class="card-body">
+              <form id="legForm">
+                <input type="hidden" id="leg_id" />
+                <div class="form-group">
+                  <label>Scheduled Flight Number *</label>
+                  <select id="leg_flight_number" required></select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Origin Airport *</label>
+                    <select id="leg_origin_airport" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label>Destination Airport *</label>
+                    <select id="leg_dest_airport" required></select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Actual Departure (UTC — optional / NULL before flight operates)</label>
+                  <input type="datetime-local" id="leg_act_dep_dt" />
+                </div>
+                <div class="form-group">
+                  <label>Actual Arrival (UTC — optional / NULL before flight operates)</label>
+                  <input type="datetime-local" id="leg_act_arr_dt" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="legSubmitBtn">Save Flight Leg</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Flight Legs Directory (Scheduled vs. Actual Times Separate)</h3>
+              <div class="filter-bar">
+                <input type="text" id="legSearchInput" placeholder="Search leg ID, flight #, origin, dest..." />
+                <button class="btn btn-sm btn-secondary" onclick="loadFlightLegs()">Search</button>
+              </div>
+            </div>
+            <div class="card-body table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Leg ID</th>
+                    <th>Flight #</th>
+                    <th>Route</th>
+                    <th>Scheduled Times (UTC)</th>
+                    <th>Actual Times (UTC)</th>
+                    <th>Bookings</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="legsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 10: FLIGHT COSTS CRUD -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-flight-costs">
+        <div class="two-col-asymmetric">
+          <div class="card">
+            <div class="card-header">
+              <h3 id="costFormTitle">Create Flight Cost</h3>
+              <button class="btn btn-xs btn-outline" onclick="resetCostForm()">Clear</button>
+            </div>
+            <div class="card-body">
+              <form id="costForm">
+                <input type="hidden" id="cost_edit_mode" value="create" />
+                <div class="form-group">
+                  <label>Scheduled Flight Number (Composite Key 1) *</label>
+                  <select id="cost_flight_number" required></select>
+                </div>
+                <div class="form-group">
+                  <label>Aircraft Type Code (Composite Key 2) *</label>
+                  <select id="cost_aircraft_type" required></select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Valid-From Date (Composite Key 3) *</label>
+                    <input type="date" id="cost_valid_from" required value="2026-06-01" />
+                  </div>
+                  <div class="form-group">
+                    <label>Valid-To Date (&ge; Valid-From) *</label>
+                    <input type="date" id="cost_valid_to" required value="2026-07-31" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Cost Amount (USD, &ge; 0) *</label>
+                  <input type="number" id="cost_amount" step="0.01" min="0" required placeholder="1500.00" />
+                </div>
+                <p class="help-text">Both validity dates reference <code>calendar_dates</code>. Historical cost periods remain intact when adding new periods.</p>
+                <button type="submit" class="btn btn-primary btn-block" id="costSubmitBtn">Save Flight Cost</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Flight Costs Directory (Composite Key History)</h3>
+              <div class="filter-bar">
+                <input type="text" id="costSearchInput" placeholder="Search flight #, aircraft, date..." />
+                <button class="btn btn-sm btn-secondary" onclick="loadFlightCosts()">Search</button>
+              </div>
+            </div>
+            <div class="card-body table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Flight #</th>
+                    <th>Route</th>
+                    <th>Aircraft Type</th>
+                    <th>Valid-From Date</th>
+                    <th>Valid-To Date</th>
+                    <th>Cost Amount</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="costsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 11: CALENDAR & SUPPORTING REFERENCE RECORDS -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-calendar-refs">
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Calendar Dates Table (<code>calendar_dates</code>)</h3>
+              <div class="filter-bar">
+                <input type="text" id="calSearchInput" placeholder="Filter YYYY-MM-DD..." />
+                <select id="calBusinessFilter">
+                  <option value="">All Days</option>
+                  <option value="1">Business Days (1)</option>
+                  <option value="0">Weekends / Non-Business (0)</option>
+                </select>
+                <button class="btn btn-sm btn-secondary" onclick="loadCalendarAndRefs()">Filter</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <form id="addCalendarForm" class="inline-form mb-15">
+                <input type="date" id="new_calendar_date" required />
+                <select id="new_calendar_bday">
+                  <option value="1">Business Day (1)</option>
+                  <option value="0">Weekend / Holiday (0)</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-primary">+ Add Calendar Date</button>
+              </form>
+              <div class="table-scroll" style="max-height: 440px;">
+                <table class="data-table compact-table">
+                  <thead>
+                    <tr>
+                      <th>Calendar Date (PK)</th>
+                      <th>Day of Month</th>
+                      <th>Business-Day Indicator</th>
+                    </tr>
+                  </thead>
+                  <tbody id="calendarTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Supporting Reference Codes</h3>
+            </div>
+            <div class="card-body" id="referenceCodesContainer">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- TAB 12: MIDTERM DRILL REQUIRED SQL QUERIES EXPLORER -->
+      <!-- ================================================================== -->
+      <section class="tab-panel" id="tab-sql-explorer">
+        <div class="card mb-20">
+          <div class="card-header">
+            <h3>Interactive Midterm Drill SQL Query Runner</h3>
+            <div class="filter-bar">
+              <label>Reservation ID:</label>
+              <input type="number" id="sql_res_id" value="1" min="1" style="width:75px" />
+              <label>Leg ID:</label>
+              <input type="number" id="sql_leg_id" value="1" min="1" style="width:75px" />
+              <label>Flight #:</label>
+              <input type="text" id="sql_flight_no" value="HW101" style="width:85px" />
+              <label>Aircraft:</label>
+              <input type="text" id="sql_aircraft" value="ATR72" style="width:85px" />
+              <label>Date:</label>
+              <input type="date" id="sql_target_date" value="2026-06-15" />
+              <button class="btn btn-sm btn-primary" onclick="runMidtermQueries()">▶ Execute 4 Queries</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="sqlQueriesOutput"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: COMPLETE RESERVATION VIEW & LINK MANAGEMENT (LEGS & PAYMENTS) -->
+  <!-- ====================================================================== -->
+  <div class="modal-backdrop" id="reservationModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalResTitle">Reservation Details</h3>
+          <p class="text-muted" id="modalResSubtitle">Complete Reservation View, Flight Leg Itinerary &amp; Payment Links</p>
+        </div>
+        <button class="btn btn-sm btn-outline" onclick="closeReservationModal()">✕ Close</button>
+      </div>
+      <div class="modal-body">
+        <!-- Top Reservation, Passenger & Agent Overview Cards -->
+        <div class="three-col-grid mb-20" id="modalResOverviewCards"></div>
+
+        <!-- Two Columns: Linked Flight Legs & Linked Payments -->
+        <div class="two-col-grid">
+          <!-- Flight Legs Linking Section -->
+          <div class="card inner-card">
+            <div class="card-header">
+              <h4>Linked Flight Legs (<code>reservation_flight_legs</code>)</h4>
+              <span class="badge badge-info" id="modalLegCountBadge">0 Legs</span>
+            </div>
+            <div class="card-body">
+              <form id="modalAddLegForm" class="inline-form mb-15">
+                <select id="modalSelectLeg" required></select>
+                <button type="submit" class="btn btn-sm btn-primary">+ Link Flight Leg</button>
+              </form>
+              <p class="help-text">Unlinking a flight leg removes only the link in <code>reservation_flight_legs</code>; the flight leg itself is preserved.</p>
+              <div id="modalLegsList"></div>
+            </div>
+          </div>
+
+          <!-- Payments Linking Section -->
+          <div class="card inner-card">
+            <div class="card-header">
+              <h4>Linked Payments (<code>reservation_payments</code>)</h4>
+              <span class="badge badge-success" id="modalPaymentTotalBadge">$0.00 Total</span>
+            </div>
+            <div class="card-body">
+              <form id="modalAddExistingPaymentForm" class="inline-form mb-10">
+                <select id="modalSelectPayment" required></select>
+                <button type="submit" class="btn btn-sm btn-primary">+ Link Existing Payment</button>
+              </form>
+
+              <form id="modalCreateAndLinkPaymentForm" class="inline-form mb-15">
+                <input type="number" id="modalNewPayAmount" step="0.01" min="0.01" placeholder="New Amount ($)" required />
+                <select id="modalNewPayStatus">
+                  <option value="PAID">PAID</option>
+                  <option value="PARTIAL">PARTIAL</option>
+                  <option value="AUTHORIZED">AUTHORIZED</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-secondary">+ Create &amp; Link New Payment</button>
+              </form>
+              <p class="help-text">Unlinking a payment removes only the link in <code>reservation_payments</code>; the payment record itself is preserved.</p>
+              <div id="modalPaymentsList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
